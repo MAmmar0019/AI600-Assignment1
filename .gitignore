@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+models/*.pth
+models/*.pt
+results/*.png
+results/*.pdf
+
+# LaTeX build products (regenerate with pdflatex report.tex)
+report.aux
+report.log
+report.toc
+report.out
+report.fls
+report.fdb_latexmk
+report.synctex.gz
+*.log
+
+# Keep directory structure
+!models/.gitkeep
+!results/.gitkeep
+

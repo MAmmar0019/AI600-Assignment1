@@ -1,0 +1,391 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{basicstyle=\ttfamily\small, breaklines=true, frame=single, backgroundcolor=\color{gray!10}}
+
+% helper so missing figures don't break the build
+\newcommand{\includefigure}[2][]{%
+  \IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{\parbox{0.8\textwidth}{\centering\small [Figure: #2]}}}%
+}
+
+\title{AI600 Deep Learning -- Assignment 1}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{GitHub Repository:} [insert your repository link here]\\[0.5em]
+\noindent\hrulefill
+
+\tableofcontents
+\newpage
+
+%===========================================
+\section{Question 1: Feedforward Neural Networks using Tabular Data [70 marks]}
+%===========================================
+
+\subsection{Part A: Data Preprocessing and Exploratory Analysis}
+
+\subsubsection{Dataset Structure}
+
+The training dataset contains 41{,}348 samples with 6 input features and 1 target variable (\texttt{price\_class}). The test set contains 7{,}297 samples with the same columns.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Feature} & \textbf{Type} \\
+\midrule
+neighbourhood\_group & Categorical (str) \\
+room\_type & Categorical (str) \\
+minimum\_nights & Numerical (float64) \\
+amenity\_score & Numerical (float64) \\
+number\_of\_reviews & Numerical (float64) \\
+availability\_365 & Numerical (float64) \\
+price\_class & Target, integer \{0,1,2,3\} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The target encodes four price tiers: Budget (0), Moderate (1), Premium (2), and Luxury (3).
+
+\subsubsection{Missing Values}
+
+All six features had missing values, ranging from 1.4\% to 3.2\% of samples:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+\textbf{Feature} & \textbf{Missing Count} & \textbf{Missing \%} \\
+\midrule
+minimum\_nights & 1{,}322 & 3.20 \\
+number\_of\_reviews & 1{,}123 & 2.72 \\
+amenity\_score & 916 & 2.22 \\
+neighbourhood\_group & 839 & 2.03 \\
+availability\_365 & 595 & 1.44 \\
+room\_type & 611 & 1.48 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Strategy chosen:} imputation (not row deletion).
+\begin{itemize}[noitemsep]
+  \item Categorical features (neighbourhood\_group, room\_type): filled with the mode (most frequent value).
+  \item Numerical features: filled with the median.
+\end{itemize}
+
+Since missingness is low (under 3.2\% for all columns), deleting rows would unnecessarily lose thousands of training samples and risk introducing selection bias. Median imputation for numerical features is robust to the right-skewed distributions I observed (for example, \texttt{minimum\_nights} and \texttt{number\_of\_reviews} are heavily right-skewed). Mode imputation for categoricals is a simple and safe choice when missing percentages are small, and it avoids adding an artificial ``Unknown'' category that the model could overfit to.
+
+\subsubsection{Class Distribution}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.8\textwidth]{results/eda/class_distribution.png}
+\caption{Class distribution of \texttt{price\_class}.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{clrr}
+\toprule
+\textbf{Class} & \textbf{Label} & \textbf{Count} & \textbf{Proportion} \\
+\midrule
+0 & Budget   & 5{,}567 & 13.46\% \\
+1 & Moderate & 23{,}287 & 56.32\% \\
+2 & Premium  & 9{,}844 & 23.81\% \\
+3 & Luxury   & 2{,}650 & 6.41\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The dataset is imbalanced with an imbalance ratio of 8.79 (Moderate vs. Luxury). A naive classifier that always predicts ``Moderate'' would achieve 56.32\% accuracy, so this baseline must be kept in mind when judging model performance.
+
+\subsubsection{Categorical Encoding}
+
+I used one-hot encoding for the nominal variables \texttt{neighbourhood\_group} and \texttt{room\_type}. This produced 5 dummy columns for the boroughs and 3 for room types (Entire home/apt, Private room, Shared room). One-hot encoding avoids imposing an artificial order on the categories, which would happen if I simply mapped them to integers.
+
+\subsubsection{Numerical Feature Normalization}
+
+I used z-score normalization: for each numerical feature, $(x - \text{mean})/\text{std}$, computed on the training set and then reused for the test set.
+
+Z-score normalization centers features to zero mean and unit variance, which is important for gradient-based optimization. Without normalization, features with larger scales (for example, \texttt{availability\_365} ranges 0--365, while \texttt{amenity\_score} ranges 10--99) would dominate the gradient updates and make training unstable. Z-score is less sensitive to outliers (\texttt{minimum\_nights} has extreme values up to 1000), and in practice I found that the network trained more smoothly with zero-centered inputs.
+
+\subsubsection{Feature--Target Relationships}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.9\textwidth]{results/eda/feature_target_boxplots.png}
+\caption{Box plots: numerical features vs.\ price class.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.9\textwidth]{results/eda/feature_target_violins.png}
+\caption{Violin plots: numerical features vs.\ price class.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.9\textwidth]{results/eda/feature_target_countplots.png}
+\caption{Count plots: categorical features vs.\ price class.}
+\end{figure}
+
+From these plots:
+\begin{itemize}[noitemsep]
+  \item \textbf{amenity\_score} shows the clearest separation: Budget listings are concentrated around low scores (about 20--30), while Luxury listings are concentrated around high scores (about 80--90). The classes are almost linearly ordered by amenity score.
+  \item \textbf{minimum\_nights}, \textbf{number\_of\_reviews} and \textbf{availability\_365} show much more overlap across price classes.
+  \item \textbf{room\_type}: Budget listings are mostly Private rooms, while Premium/Luxury listings are mostly Entire homes/apartments.
+  \item \textbf{neighbourhood\_group}: Manhattan has a higher share of Premium and Luxury listings; Bronx and Queens lean more towards Budget and Moderate.
+\end{itemize}
+
+\subsubsection{Correlation Matrix}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.75\textwidth]{results/eda/correlation_matrix.png}
+\caption{Correlation matrix of numerical features.}
+\end{figure}
+
+No highly correlated feature pairs were found (all $|r| < 0.7$). The highest absolute correlations are small, so each numerical feature provides relatively independent information.
+
+\subsubsection{Feature Importance Expectations}
+
+Based on correlation with the target, separation of class-wise means, and domain knowledge, I expected:
+\begin{enumerate}[noitemsep]
+  \item \textbf{amenity\_score} (listing quality) to be the most important feature.
+  \item \textbf{room\_type\_Entire home/apt} and \textbf{room\_type\_Private room} to be strong signals (Budget vs. Premium/Luxury).
+  \item \textbf{neighbourhood\_group\_Manhattan} to matter due to the location premium.
+  \item Other borough dummies and the remaining numerical features to play smaller roles.
+\end{enumerate}
+
+amenity\_score has a much higher correlation with the target ($|r| = 0.87$) than the second-ranked feature ($|r| = 0.54$). This could be a genuine strong signal, but it also raises a red flag that the model might end up relying too heavily on a single feature. I revisit this point in Part~D.
+
+%-------------------------------------------
+\subsection{Part B(a): Two-Layer Perceptron from Scratch}
+%-------------------------------------------
+
+\subsubsection{Implementation}
+
+I implemented a two-hidden-layer MLP using only NumPy. The architecture is:
+\begin{itemize}[noitemsep]
+  \item Input (12 features) $\to$ Hidden 1 (64 units) $\to$ Hidden 2 (32 units) $\to$ Output (4 classes, softmax).
+  \item Weights initialized with Xavier initialization.
+  \item Loss: cross-entropy.
+  \item Optimizer: vanilla batch gradient descent, 300 iterations.
+\end{itemize}
+
+Forward propagation, cross-entropy loss, and backpropagation are all implemented manually without autograd.
+
+\subsubsection{Results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Activation} & \textbf{Final Train Acc} & \textbf{Final Val Acc} \\
+\midrule
+Sigmoid & 56.32\% & 56.32\% \\
+ReLU    & 69.93\% & 69.87\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.9\textwidth]{results/training/training_curves.png}
+\caption{Training and validation accuracy vs.\ iterations (Sigmoid vs.\ ReLU).}
+\end{figure}
+
+The sigmoid network stays flat at 56.32\%, which matches the majority-class proportion and shows that it never really learns a useful decision boundary. The ReLU network steadily improves and reaches about 70\% accuracy, with train and validation curves tracking each other quite closely.
+
+\subsubsection{Gradient Properties and Optimization}
+
+The sigmoid activation outputs values in $(0,1)$ and its derivative is at most 0.25 at $z=0$. During backpropagation, gradients are multiplied by this derivative at each layer. When sigmoid saturates (inputs far from zero), the derivative becomes very small and gradients shrink as they move backwards through the network --- the usual vanishing gradient issue. In my runs, the sigmoid network does exactly this: gradients are so small that the weights barely move and the model ends up predicting only the majority class.
+
+ReLU, defined as $\max(0,x)$, has derivative $0$ or $1$, so for positive inputs the gradient passes through unchanged. This keeps gradient magnitudes healthier across layers and makes it easier for deeper layers to learn. That is why the ReLU network steadily improves to about 70\% accuracy while the sigmoid network stays stuck.
+
+%-------------------------------------------
+\subsection{Part B(b): Gradient Magnitude Comparison Across Layers}
+%-------------------------------------------
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.95\textwidth]{results/training/gradient_comparison.png}
+\caption{Gradient magnitudes for hidden layers 1 and 2 (Sigmoid vs.\ ReLU).}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Activation} & \textbf{Layer 1 Avg $|\text{grad}|$} & \textbf{Layer 2 Avg $|\text{grad}|$} & \textbf{Ratio (L1/L2)} \\
+\midrule
+Sigmoid & 0.000806 & 0.001110 & 0.7261 \\
+ReLU    & 0.004327 & 0.003445 & 1.2559 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sigmoid gradients are roughly five times smaller than ReLU gradients across both layers, and the L1/L2 ratio is below 1 (about 0.73), which means gradients shrink as they move towards the input. For ReLU the magnitudes are larger and the ratio is above 1 (about 1.26), so gradients are better balanced across layers. Taken together, these numbers suggest that gradient flow is the key difference: ReLU lets gradients reach all layers with reasonable size, while sigmoid tends to choke gradients, especially in the early layers.
+
+%-------------------------------------------
+\subsection{Part C(a): Gradient-Based Feature Attribution (Analytical)}
+%-------------------------------------------
+
+I considered the same two-hidden-layer architecture as in Part~B:
+\begin{align*}
+z^{(1)} &= W^{(1)} x + b^{(1)}, & a^{(1)} &= g(z^{(1)}), \\
+z^{(2)} &= W^{(2)} a^{(1)} + b^{(2)}, & a^{(2)} &= g(z^{(2)}), \\
+z^{(3)} &= W^{(3)} a^{(2)} + b^{(3)}, & \hat{y} &= \text{softmax}(z^{(3)}), \\
+L &= \ell(\hat{y},y).
+\end{align*}
+
+Standard backprop gives $\partial L/\partial z^{(3)}$, $\partial L/\partial z^{(2)}$ and $\partial L/\partial z^{(1)}$. To get the gradient with respect to the input, I extend backprop one more step:
+\[
+\frac{\partial L}{\partial x}
+= \left(W^{(1)}\right)^\top \frac{\partial L}{\partial z^{(1)}}.
+\]
+Each component $\partial L/\partial x_i$ measures how sensitive the loss is to that input feature.
+
+I then average $|\partial L/\partial x_i|$ over the dataset and use that to rank features by importance, as described in Section~2.8 of Aggarwal's textbook.
+
+%-------------------------------------------
+\subsection{Part C(b): Implementation and Results}
+%-------------------------------------------
+
+For the implementation, I trained a two-hidden-layer PyTorch MLP (64 and 32 units, ReLU activations) with Adam for 300 epochs. This architecture is comparable to the NumPy model in Part~B.
+
+The final training and validation accuracies were:
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Train acc & 83.73\% \\
+Val acc   & 82.78\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Using $\partial L/\partial x$ from PyTorch, I computed the average absolute gradient per input feature and ranked them. The top features match the expectations from Part~A (amenity\_score first, then room type and location). The full ranking is summarized in the report tables and the figure:
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.85\textwidth]{results/attribution/feature_importance.png}
+\caption{Gradient-based feature importance ranking.}
+\end{figure}
+
+%-------------------------------------------
+\subsection{Part D: Test Evaluation and Generalization Analysis}
+%-------------------------------------------
+
+I used the trained PyTorch model to evaluate on the held-out test set. The accuracies are:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Split} & \textbf{Accuracy} \\
+\midrule
+Training   & 83.74\% \\
+Validation & 82.65\% \\
+Test       & 34.96\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includefigure[width=0.7\textwidth]{results/performance_comparison.png}
+\caption{Comparison of train, validation and test accuracy.}
+\end{figure}
+
+The train and validation accuracies are close (about 83--84\%), but the test accuracy is much lower (about 35\%). This is not the usual ``train $\gg$ val $\gg$ test'' pattern of simple overfitting. Instead, something different about the test set is hurting performance.
+
+When I compare amenity\_score across classes in train vs.\ test, I see:
+\begin{itemize}[noitemsep]
+  \item In the \textbf{training} data, amenity\_score almost perfectly orders the classes: Budget listings are concentrated at low scores (10--35), Moderate in the middle, Premium higher, and Luxury at the top (75--99). The classes barely overlap.
+  \item In the \textbf{test} data, all four classes have almost the same amenity\_score distribution (mean around 53 and large standard deviation), so this feature stops being informative.
+\end{itemize}
+
+At the same time, Part~C showed that the model relies very heavily on amenity\_score (about three times the gradient magnitude of the next feature). To me this looks like a classic case of concept drift combined with feature over-reliance:
+\begin{enumerate}[noitemsep]
+  \item In Part~A I already saw that amenity\_score was ``suspiciously'' strong.
+  \item In Part~C the attribution confirmed that the network leans heavily on it.
+  \item On the test set the amenity\_score--class relationship disappears, so the model's main signal vanishes.
+\end{enumerate}
+
+During training the network can get very good performance just by following amenity\_score, so it never really learns to use other features like room\_type and neighbourhood in a robust way. When the amenity\_score signal no longer works on test data, there is nothing solid for the model to fall back on, and accuracy drops sharply.
+
+To mitigate this in practice, one could:
+\begin{itemize}[noitemsep]
+  \item Add regularization and dropout to reduce over-reliance on a single feature.
+  \item Use class balancing (class weights or oversampling) to improve minority-class performance.
+  \item Do feature-importance-aware training (for example, down-weight or perturb amenity\_score so that the model is forced to use other features).
+  \item Use early stopping on validation and try alternative architectures or ensembles that are less sensitive to any one feature.
+\end{itemize}
+
+%===========================================
+\section{Question 2: Bias Gradients, Parameter Sharing, and Activation Effects [30 marks]}
+%===========================================
+
+Consider the network
+\[
+h_1 = g(Wx + b), \qquad \hat{y} = g_1(U h_1 + b), \qquad L = \ell(\hat{y},y),
+\]
+with a single shared bias $b$ used in both linear layers ($m=k$).
+
+There are two computational paths from $b$ to $L$:
+\begin{itemize}[noitemsep]
+  \item Path 1: $b \to z^{(1)} \to h_1 \to z^{(2)} \to \hat{y} \to L$.
+  \item Path 2: $b \to z^{(2)} \to \hat{y} \to L$.
+\end{itemize}
+
+Using the multivariable chain rule, I derive
+\[
+\frac{\partial L}{\partial b}
+  = \frac{\partial L}{\partial z^{(1)}} + \frac{\partial L}{\partial z^{(2)}},
+\]
+where $\partial L/\partial z^{(1)}$ comes from Path~1 and $\partial L/\partial z^{(2)}$ from Path~2. In words: when the same parameter appears in multiple places in the computation graph, its total gradient is the sum of the contributions from each occurrence.
+
+Bias sharing does affect optimization. The gradient for $b$ is the sum of the two backpropagated terms, so its magnitude can differ from the independent-bias case; updates to $b$ simultaneously change both layers (they are coupled), and there are fewer degrees of freedom overall. All of this changes the shape of the loss surface and can make convergence behaviour different (sometimes faster if the sharing matches the structure of the data, sometimes slower or less stable if the two layers would prefer different biases).
+
+%===========================================
+\section*{AI Usage Disclosure}
+%===========================================
+
+Generative AI tools were used as a learning partner during this assignment. Below is a short summary of how they were used.
+
+\textbf{Prompts used (examples):}
+\begin{enumerate}[noitemsep]
+  \item ``Can you read the assignment PDF and tell me what exactly we need to do for each part? I want to make sure I don't miss anything.''
+  \item ``There are missing values in my data. What is a good way to handle them, and why is that better than just deleting the rows?''
+  \item ``What does it mean to normalize numerical features? Which method should I use and why?''
+  \item ``How do I plot the relationship between each feature and the target? What kind of plots make sense for this dataset?''
+  \item ``The assignment says to encode categorical variables. What is one-hot encoding and why use it here instead of just giving each category a number?''
+  \item ``How can I figure out which features will be most important for prediction before training the model? What should I look at in the data?''
+  \item ``I finished Part A. Can you check my implementation against the PDF and tell me if I missed any requirement?''
+  \item ``I need to implement a two-layer MLP from scratch with only NumPy. Can you help me understand the forward pass and backward pass step by step?''
+  \item ``How do I compute and compare gradient magnitudes for Sigmoid and ReLU in Part B(b)?''
+  \item ``What is gradient-based feature attribution and how do I get $\partial L/\partial x$ for my PyTorch model?''
+  \item ``My model does well on training and validation but very bad on test. How do I find out why? What should I check?''
+  \item ``For Question 2, the bias is shared in both layers. How do I derive the gradient of the loss with respect to this shared bias?''
+\end{enumerate}
+
+\textbf{Outputs:} The AI mostly helped by explaining ideas in simpler terms, suggesting possible approaches, and giving example code or derivation steps. I used that as a guide to write my own code, run the experiments, and organize the report.
+
+\textbf{Edits made:} I changed parts of the code after testing (for example, the PyTorch model, optimizer, and learning rates). I rewrote the explanations in my own words and double-checked all numbers and conclusions against my actual runs and the dataset.
+
+\end{document}
+
