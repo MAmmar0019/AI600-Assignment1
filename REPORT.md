@@ -1,6 +1,6 @@
 # AI600 Deep Learning - Assignment 1
 
-**GitHub Repository:** [insert link here]
+**GitHub Repository:** https://github.com/MAmmar0019/AI600-Assignment1
 
 ---
 
@@ -239,7 +239,7 @@ This is a local measure (it depends on the current weights and each specific inp
 
 A two-hidden-layer PyTorch MLP (64-32 neurons, ReLU activations) was trained using Adam optimizer for 300 epochs. This architecture is comparable to the one used in Part B.
 
-**Model performance:** Train accuracy = 83.73%, Validation accuracy = 82.78%.
+**Model performance:** Train accuracy ≈ 83.7%, Validation accuracy ≈ 82.8%.
 
 The gradient-based feature attribution (computing average |dL/dx_i| over the training set) produced the following ranking:
 
@@ -295,19 +295,30 @@ Input: Trained PyTorch MLP model, training data X (N x d), labels y, feature nam
 
 ### Part D: Test Evaluation and Generalization Analysis
 
-#### Test Accuracy
+#### Test Accuracy (NumPy and PyTorch Models)
+
+First, I evaluated the **NumPy two-layer MLPs** from Part B(a) (Sigmoid and ReLU) on the held-out test set, using the same preprocessing pipeline as in Part A and the same train/validation split as in Part C:
+
+| Model (NumPy) | Train Acc | Val Acc | Test Acc |
+|--------------|-----------|---------|----------|
+| Sigmoid | 56.32% | 56.32% | 56.31% |
+| ReLU | 69.93% | 69.87% | 51.49% |
+
+The Sigmoid network essentially behaves like a **majority-class baseline** across all splits: it matches the Moderate class proportion (~56%) on train, val, and test, confirming that it never really learned a useful decision boundary. The ReLU NumPy model learns a much better decision boundary on train/validation (~70%) but drops to ~51.5% on the test set, indicating some generalization issues even for the scratch implementation.
+
+For the **PyTorch MLP** from Part C(b), the final accuracies are:
 
 | Split | Accuracy |
 |-------|----------|
-| Training | 83.74% |
-| Validation | 82.65% |
-| Test | 34.96% |
+| Training | 83.66% |
+| Validation | 82.73% |
+| Test | 37.95% |
 
 [See figure: results/performance_comparison.png]
 
 #### Performance Gap Analysis
 
-The model achieves 83-84% on training/validation but only 34.96% on the test set — a gap of nearly 48 percentage points. The train-validation gap is small (1.09%), so this is **not classical overfitting** (where train >> val >> test). Instead, something fundamentally different about the test set is causing the failure.
+For the PyTorch model (which the assignment specifically asks to evaluate in Part D), the model achieves about 83–84% on training/validation but only ~38% on the test set — a gap of roughly 45–46 percentage points. The train–validation gap is small (~1%), so this is **not classical overfitting** (where train >> val >> test). Instead, something fundamentally different about the test set is causing the failure.
 
 #### Root Cause Identification
 

@@ -20,6 +20,7 @@ from part_a_eda import (
     normalize_numerical_features,
     apply_normalization,
 )
+from part_b_mlp_scratch import train_model
 from part_c_attribution import MLP, train_pytorch_model
 
 # Paths
@@ -74,6 +75,53 @@ def evaluate_on_test(model, X_test, y_test):
         accuracy = (predictions == y_test_tensor).float().mean().item()
     
     return accuracy, predictions.numpy()
+
+
+def evaluate_numpy_on_test(X_train, y_train, X_val, y_val, X_test, y_test):
+    """
+    Train the NumPy two-layer MLPs from Part B(a) (Sigmoid and ReLU)
+    on the train/validation split and evaluate both on the held-out test set.
+    """
+    print("\n" + "="*60)
+    print("NumPy Two-Layer MLP Test Evaluation (Sigmoid vs ReLU)")
+    print("="*60)
+
+    # Sigmoid model (use same hyperparameters as in Part B(a))
+    model_sigmoid, hist_sigmoid = train_model(
+        X_train, y_train, X_val, y_val,
+        activation="sigmoid", epochs=300, learning_rate=0.05
+    )
+
+    # ReLU model
+    model_relu, hist_relu = train_model(
+        X_train, y_train, X_val, y_val,
+        activation="relu", epochs=300, learning_rate=0.01
+    )
+
+    sig_train_acc = hist_sigmoid["train_acc"][-1]
+    sig_val_acc = hist_sigmoid["val_acc"][-1]
+    relu_train_acc = hist_relu["train_acc"][-1]
+    relu_val_acc = hist_relu["val_acc"][-1]
+
+    sig_test_acc = model_sigmoid.accuracy(X_test, y_test)
+    relu_test_acc = model_relu.accuracy(X_test, y_test)
+
+    print("\nNumPy MLP accuracies (train / val / test):")
+    print(f"  Sigmoid: Train={sig_train_acc:.4f}, Val={sig_val_acc:.4f}, Test={sig_test_acc:.4f}")
+    print(f"  ReLU:    Train={relu_train_acc:.4f}, Val={relu_val_acc:.4f}, Test={relu_test_acc:.4f}")
+
+    return {
+        "sigmoid": {
+            "train_acc": sig_train_acc,
+            "val_acc": sig_val_acc,
+            "test_acc": sig_test_acc,
+        },
+        "relu": {
+            "train_acc": relu_train_acc,
+            "val_acc": relu_val_acc,
+            "test_acc": relu_test_acc,
+        },
+    }
 
 
 def compare_performances(train_acc, val_acc, test_acc):
@@ -200,6 +248,11 @@ def main():
         X_train, y_train, test_size=0.2, random_state=42, stratify=y_train
     )
 
+    # Evaluate NumPy models from Part B(a) (Sigmoid and ReLU) on the test set
+    numpy_performance = evaluate_numpy_on_test(
+        X_train_split, y_train_split, X_val, y_val, X_test, y_test
+    )
+
     # Train PyTorch model (same architecture as Part C)
     model, history = train_pytorch_model(X_train_split, y_train_split, X_val, y_val)
     train_acc = history['train_acc'][-1]
@@ -208,7 +261,7 @@ def main():
     # Evaluate on held-out test set
     test_acc, test_predictions = evaluate_on_test(model, X_test, y_test)
 
-    # Compare train / validation / test
+    # Compare train / validation / test (PyTorch model, as required in Part D)
     performance = compare_performances(train_acc, val_acc, test_acc)
 
     # Root cause analysis (EDA + attribution)
