@@ -17,6 +17,8 @@ This assignment focuses on Exploratory Data Analysis (EDA), Feedforward Neural N
   - `availability_365`: Available days in next year (numeric)
   - `amenity_score`: Listing amenity/quality score (numeric)
 
+**GitHub Repository:** https://github.com/MAmmar0019/AI600-Assignment1
+
 ## Project Structure
 
 ```
@@ -47,50 +49,50 @@ Assignment1/
 
 ### Part A: Data Preprocessing and EDA
 - [x] Dataset structure analysis
-- [ ] Missing value identification and handling
-- [ ] Class distribution analysis with visualization
-- [ ] Categorical encoding (justify choice)
-- [ ] Numerical feature normalization (justify method)
-- [ ] Feature-target relationship visualizations
-- [ ] Correlation matrix analysis
-- [ ] Feature importance expectations
+- [x] Missing value identification and handling
+- [x] Class distribution analysis with visualization
+- [x] Categorical encoding (justify choice)
+- [x] Numerical feature normalization (justify method)
+- [x] Feature-target relationship visualizations
+- [x] Correlation matrix analysis
+- [x] Feature importance expectations
 
 ### Part B(a): Two-Layer MLP from Scratch
-- [ ] Implement forward propagation
-- [ ] Implement cross-entropy loss
-- [ ] Implement backward propagation (manual)
-- [ ] Train with Sigmoid activation (200+ iterations)
-- [ ] Train with ReLU activation (200+ iterations)
-- [ ] Plot training/validation accuracy curves
-- [ ] Report final accuracies
+- [x] Implement forward propagation
+- [x] Implement cross-entropy loss
+- [x] Implement backward propagation (manual)
+- [x] Train with Sigmoid activation (200+ iterations)
+- [x] Train with ReLU activation (200+ iterations)
+- [x] Plot training/validation accuracy curves
+- [x] Report final accuracies
 
 ### Part B(b): Gradient Magnitude Comparison
-- [ ] Compute gradient magnitudes for layer 1 and layer 2
-- [ ] Compare for both Sigmoid and ReLU
-- [ ] Analyze gradient flow patterns
+- [x] Compute gradient magnitudes for layer 1 and layer 2
+- [x] Compare for both Sigmoid and ReLU
+- [x] Analyze gradient flow patterns
 
 ### Part C(a): Analytical Feature Attribution
-- [ ] Derive ∂L/∂x symbolically
-- [ ] Write pseudocode for gradient computation
-- [ ] Justify gradient magnitude as feature importance measure
+- [x] Derive ∂L/∂x symbolically
+- [x] Write pseudocode for gradient computation
+- [x] Justify gradient magnitude as feature importance measure
 
 ### Part C(b): Implementation and Results
-- [ ] Implement gradient-based feature attribution (PyTorch)
-- [ ] Rank features by importance
-- [ ] Interpret results and relate to Part A findings
-- [ ] Provide pseudocode in report
+- [x] Implement gradient-based feature attribution (PyTorch)
+- [x] Rank features by importance
+- [x] Interpret results and relate to Part A findings
+- [x] Provide pseudocode in report
 
 ### Part D: Test Evaluation
-- [ ] Evaluate on test set
-- [ ] Compare train/validation/test performance
-- [ ] Analyze generalization gaps
-- [ ] Identify root causes using EDA and attribution
-- [ ] Suggest mitigation strategies
+- [x] Evaluate on test set
+- [x] Compare train/validation/test performance
+- [x] Analyze generalization gaps
+- [x] Identify root causes using EDA and attribution
+- [x] Suggest mitigation strategies
 
 ### Question 2: Shared Bias Gradients
-- [ ] Derive ∂L/∂b for shared bias
-- [ ] Show gradient combination from multiple paths
-- [ ] Analyze convergence effects (shared vs independent bias)
+- [x] Derive ∂L/∂b for shared bias
+- [x] Show gradient combination from multiple paths
+- [x] Analyze convergence effects (shared vs independent bias)
 
 ## Setup Instructions
 
@@ -117,7 +119,7 @@ Assignment1/
    ```
 
 ## Notes
-- All analytical derivations (Part C(a) and Question 2) should be done by hand/LaTeX
-- Test set should only be used for final evaluation in Part D
-- GitHub repository link should be included in the report
+- All analytical derivations (Part C(a) and Question 2) are written up in `report.tex`
+- The test set is only used for final evaluation in Part D
+- The LaTeX report (`report.tex` / `report.pdf`) includes the GitHub repository link
 
